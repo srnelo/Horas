@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registo de Horas Extra</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        
+        :root {
+            --primary-color: #3b82f6; 
+            --secondary-color: #10b981; 
+            --bg-body-light: #f8fafc; 
+            --bg-card-light: #ffffff;
+            --text-color-light: #1f2937; 
+        }
+
+        .dark {
+            --bg-body-dark: #1e293b; 
+            --bg-card-dark: #334155; 
+            --text-color-dark: #f8f8f2; 
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-body-light);
+            color: var(--text-color-light);
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        body.dark {
+            background-color: var(--bg-body-dark);
+            color: var(--text-color-dark);
+        }
+
+        .base-card-bg {
+            background-color: var(--bg-card-light);
+            transition: background-color 0.3s, color 0.3s, box-shadow 0.3s;
+        }
+
+        .dark .base-card-bg {
+            background-color: var(--bg-card-dark);
+            color: var(--text-color-dark);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.1);
+        }
+
+        .calendar-day {
+            min-height: 100px;
+            cursor: pointer;
+            transition: transform 0.1s ease-in-out, box-shadow 0.1s ease-in-out;
+            position: relative;
+            background-color: #f3f4f6; 
+            color: var(--text-color-light);
+        }
+        
+        .dark .calendar-day {
+            background-color: #1f2937; 
+            color: var(--text-color-dark);
+        }
+
+        .calendar-day:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+        }
+
+        .hours-input {
+            width: 90%;
+            text-align: center;
+            padding: 4px;
+            font-size: 1rem;
+            border: 1px solid #d1d5db; 
+            background-color: #ffffff; 
+            color: #1f2937;
+            -moz-appearance: textfield; 
+        }
+        .hours-input::-webkit-inner-spin-button, 
+        .hours-input::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        
+        .dark .hours-input {
+            background-color: #383a48; 
+            border-color: #555869;
+            color: #f8f8f2;
+        }
+
+        .today-input {
+            border-color: #f97316 !important; 
+            border-width: 2px !important;
+        }
+
+        /* Estilos do Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background-color: var(--bg-card-light);
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            width: 90%;
+            max-width: 400px;
+            transition: background-color 0.3s;
+        }
+        
+        .dark .modal-content {
+            background-color: var(--bg-card-dark);
+        }
+        
+        .optional-btn {
+             transition: all 0.2s;
+             box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+        .optional-btn:hover {
+             transform: translateY(-1px);
+             box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    
+    <div class="max-w-4xl mx-auto">
+        
+        <header class="flex justify-between items-center mb-6">
+            <!-- Espaço reservado para status ou modo de dados (mantido vazio a pedido) -->
+            <div class="flex items-center space-x-2 text-sm font-medium text-gray-800 dark:text-gray-400">
+                <span id="app-status"></span> <!-- Esta tag agora será mantida vazia -->
+            </div>
+            
+            <div class="flex items-center space-x-4">
+                <select id="year-selector" class="p-2 border border-gray-300 rounded-lg bg-gray-50 text-lg font-medium 
+                                                     focus:ring-blue-500 focus:border-blue-500 shadow-sm
+                                                     dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200"></select>
+
+                <!-- NOVO BOTÃO DE CONFIGURAÇÕES -->
+                <button id="settings-button" title="Gerir Taxa Horária Anual"
+                    class="p-2 rounded-full transition-colors shadow-md dark:shadow-xl
+                           bg-yellow-500 hover:bg-yellow-600 text-white">
+                    <!-- Ícone de Engrenagem (Settings) - Lucide-react equivalent SVG -->
+                    <svg class="w-6 h-6" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.22a2 2 0 0 1-1.414 1.414l-.17.17a2 2 0 0 0-.27 2.76l.12.16a2 2 0 0 1-.39 2.51l-.14.16a2 2 0 0 0-.27 2.76l.12.16a2 2 0 0 1 0 2.51l-.14.16a2 2 0 0 0 .27 2.76l.12.16a2 2 0 0 1 1.414 1.414v.22a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.22a2 2 0 0 1 1.414-1.414l.17-.17a2 2 0 0 0 2.76-.27l.16-.12a2 2 0 0 1 2.51-.39l.16-.14a2 2 0 0 0 2.76-.27l-.16-.12a2 2 0 0 1 1.414-1.414v-.22a2 2 0 0 0-2-2h-.44a2 2 0 0 1-1.414-1.414l-.17-.17a2 2 0 0 0-.27-2.76l-.12-.16a2 2 0 0 1 .39-2.51l.14-.16a2 2 0 0 0 .27-2.76l-.12-.16a2 2 0 0 1-1.414-1.414V4a2 2 0 0 0-2-2h-.44a2 2 0 0 0-2 2v.22a2 2 0 0 1-1.414 1.414l-.17.17a2 2 0 0 0-2.76.27l-.16.12a2 2 0 0 1-.39 2.51l-.16.14a2 2 0 0 0-.27 2.76l-.12.16z"/><circle cx="12" cy="12" r="3"/>
+                    </svg>
+                </button>
+
+
+                <button id="theme-toggle" aria-label="Mudar Tema" 
+                    class="p-2 rounded-full transition-colors shadow-md dark:shadow-xl
+                           bg-gray-100 hover:bg-gray-200 
+                           dark:bg-gray-700 dark:hover:bg-gray-600">
+                    <svg id="theme-icon" class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    </svg>
+                </button>
+            </div>
+        </header>
+        
+        <!-- Dashboard com os 4 cartões -->
+        <div id="dashboard" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            
+            <!-- Cartão 1: Horas Mês -->
+            <div class="p-5 shadow-xl rounded-xl bg-indigo-600 text-white transform scale-100 hover:scale-[1.02] transition duration-300">
+                <p class="text-sm font-medium opacity-80">Horas Mês</p>
+                <p class="text-3xl md:text-4xl font-extrabold mt-1">
+                    <span id="monthly-hours">0,00</span> h
+                </p>
+            </div>
+            
+            <!-- Cartão 2: Receita Mês -->
+            <div class="p-5 shadow-xl rounded-xl bg-emerald-600 text-white transform scale-100 hover:scale-[1.02] transition duration-300">
+                <p class="text-sm font-medium opacity-80">Receita Mês</p>
+                <p class="text-3xl md:text-4xl font-extrabold mt-1">
+                    <span id="monthly-value">0,00</span> €
+                </p>
+            </div>
+
+            <!-- Cartão 3: Horas Ano -->
+            <div class="p-5 shadow-xl rounded-xl bg-orange-500 text-white transform scale-100 hover:scale-[1.02] transition duration-300">
+                <p class="text-sm font-medium opacity-80">Horas Ano</p>
+                <p class="text-3xl md:text-4xl font-extrabold mt-1">
+                    <span id="accumulated-hours">0,00</span> h
+                </p>
+            </div>
+            
+            <!-- Cartão 4: Total Ano (Receita Total) -->
+            <div class="p-5 shadow-xl rounded-xl bg-purple-600 text-white transform scale-100 hover:scale-[1.02] transition duration-300">
+                <p class="text-sm font-medium opacity-80">Total Ano</p>
+                <p class="text-3xl md:text-4xl font-extrabold mt-1">
+                    <span id="accumulated-value">0,00</span> €
+                </p>
+            </div>
+        </div>
+
+        <div class="base-card-bg p-6 shadow-xl rounded-xl mb-8">
+            
+            <div class="flex justify-between items-center mb-6">
+                <button id="prev-month" class="p-2 rounded-full bg-gray-100 hover:bg-gray-200 transition-colors 
+                                              dark:bg-gray-600 dark:hover:bg-gray-500">
+                    <svg class="w-6 h-6 text-gray-700 dark:text-gray-200" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+                
+                <h2 id="current-month" class="text-2xl font-semibold text-blue-600 whitespace-nowrap"></h2>
+                
+                <button id="next-month" class="p-2 rounded-full bg-gray-100 hover:bg-gray-200 transition-colors
+                                               dark:bg-gray-600 dark:hover:bg-gray-500">
+                    <svg class="w-6 h-6 text-gray-700 dark:text-gray-200" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-7 text-center font-bold text-sm text-gray-900 mb-2 border-b pb-2 
+                        dark:text-gray-300 dark:border-gray-600">
+                <div>Seg</div>
+                <div>Ter</div>
+                <div>Qua</div>
+                <div>Qui</div>
+                <div>Sex</div>
+                <div class="text-red-500">Sáb</div>
+                <div class="text-red-500">Dom</div>
+            </div>
+
+            <div id="calendar-grid" class="grid grid-cols-7 gap-1 md:gap-2">
+            </div>
+            
+            <!-- Secção dos Botões de Receita Opcional - COLOCADA LOGO ABAIXO DA GRELA -->
+            <div id="optional-revenue-section" class="mt-6 pt-4 border-t border-gray-200 dark:border-gray-700">
+                
+                <div id="optional-revenue-buttons" class="flex flex-wrap justify-center items-center gap-2 mb-3">
+                    <!-- Botões de Receita Opcional serão inseridos aqui pelo JS -->
+                </div>
+                <div class="text-center text-lg font-bold text-emerald-600 dark:text-emerald-400 p-2 rounded-lg bg-emerald-50/50 dark:bg-emerald-900/50">
+                    Total Manual Registado: <span id="monthly-optional-value">0,00</span> €
+                </div>
+            </div>
+            <!-- Fim: Secção de Receita Opcional -->
+
+            <div id="status-message" class="mt-6 text-center text-sm font-medium text-gray-500 dark:text-gray-400">
+                A carregar...
+            </div>
+        </div>
+
+        <div class="base-card-bg p-6 shadow-xl rounded-xl">
+            <h3 class="text-xl font-semibold mb-4 text-gray-900 dark:text-white">Evolução Anual (Horas vs. Receita)</h3>
+            <div class="relative h-96">
+                <canvas id="overtimeChart"></canvas>
+                <div id="chart-empty-message" class="absolute inset-0 flex items-center justify-center 
+                                                    bg-gray-50/70 rounded-xl text-gray-600 font-semibold text-xl
+                                                    dark:bg-gray-700/70 dark:text-gray-300">
+                    Registe horas extra para visualizar o gráfico de evolução.
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Modal de Configurações (Taxa Anual) -->
+    <div id="rate-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h3 class="text-xl font-semibold mb-4 text-gray-900 dark:text-white">Taxa Horária Anual (€)</h3>
+            <p class="mb-4 text-gray-600 dark:text-gray-300">Defina o valor da hora extra para o ano <span id="modal-year" class="font-bold text-blue-600 dark:text-blue-400"></span>.</p>
+            
+            <div class="mb-6">
+                <label for="annual-rate-input" class="block text-sm font-medium mb-1">Taxa (€/h)</label>
+                <input type="number" id="annual-rate-input" step="0.01" min="0" placeholder="10.00"
+                       class="w-full p-3 border border-gray-300 rounded-lg text-lg focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+            </div>
+
+            <div class="flex justify-end space-x-3">
+                <button id="close-modal-btn" type="button" 
+                        class="px-4 py-2 text-sm font-medium rounded-lg text-gray-700 bg-gray-200 hover:bg-gray-300 dark:bg-gray-600 dark:text-gray-100 dark:hover:bg-gray-500">
+                    Cancelar
+                </button>
+                <button id="save-rate-btn" type="button" 
+                        class="px-4 py-2 text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700">
+                    Guardar Taxa
+                </button>
+            </div>
+        </div>
+    </div>
+    <!-- Fim Modal -->
+
+    <script type="text/javascript">
+        
+        if (typeof Chart !== 'undefined' && typeof ChartDataLabels !== 'undefined') {
+            Chart.register(ChartDataLabels);
+        }
+        
+        // --- CONSTANTES LOCALSTORAGE ---
+        const OVERTIME_ENTRIES_KEY = 'overtime_entries_data';
+        const APP_CONFIG_KEY = 'overtime_app_config'; 
+        const DEFAULT_RATE = 10.00; 
+
+        // Globais de Estado
+        let currentDate = new Date(); 
+        let monthlyEntries = {}; 
+        let allAccumulatedEntries = {}; 
+        let annualRates = {}; 
+        let monthlyOptionalRevenue = 0.00; 
+        
+        let overtimeChart = null; 
+
+        const chartColors = {
+            hours: '#4f46e5', 
+            revenue: '#059669' 
+        };
+        
+        // Valores para os botões de receita opcional
+        const ADD_ON_AMOUNTS = [50, 75, 100, 125];
+
+        // Elementos do DOM
+        const statusMessageEl = document.getElementById('status-message');
+        const currentMonthEl = document.getElementById('current-month');
+        const calendarGridEl = document.getElementById('calendar-grid');
+        const monthlyHoursEl = document.getElementById('monthly-hours');
+        const monthlyValueEl = document.getElementById('monthly-value');
+        const accumulatedHoursEl = document.getElementById('accumulated-hours');
+        const accumulatedValueEl = document.getElementById('accumulated-value'); 
+        const yearSelectorEl = document.getElementById('year-selector'); 
+        const chartCanvas = document.getElementById('overtimeChart');
+        const chartEmptyMessageEl = document.getElementById('chart-empty-message');
+        const appStatusEl = document.getElementById('app-status');
+        const themeToggleEl = document.getElementById('theme-toggle');
+        const themeIconEl = document.getElementById('theme-icon');
+        
+        // Elementos de Receita Opcional
+        const optionalRevenueButtonsEl = document.getElementById('optional-revenue-buttons');
+        const monthlyOptionalValueEl = document.getElementById('monthly-optional-value');
+        
+        // Elementos do Modal
+        const settingsButtonEl = document.getElementById('settings-button');
+        const rateModalEl = document.getElementById('rate-modal');
+        const modalYearEl = document.getElementById('modal-year');
+        const annualRateInputEl = document.getElementById('annual-rate-input');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const saveRateBtn = document.getElementById('save-rate-btn');
+
+        const sunPath = `<path d="M12 3a1 1 0 011 1v2a1 1 0 11-2 0V4a1 1 0 011-1zM4 12a1 1 0 011-1h2a1 1 0 110 2H5a1 1 0 01-1-1zM17 11a1 1 0 100 2h2a1 1 0 100-2h-2zM6.343 6.343a1 1 0 001.414 1.414l1.414-1.414a1 1 0 00-1.414-1.414L6.343 6.343zm11.314 11.314a1 1 0 00-1.414-1.414l-1.414 1.414a1 1 0 001.414 1.414l1.414-1.414zM16 12a4 4 0 11-8 0 4 4 0 018 0z" />`;
+        const moonPath = `<path d="M17.293 13.344A8.001 8.001 0 016.656 4.707a1 1 0 00-.987-.502 9 9 0 1011.624 9.139.999.999 0 00-.001-.001z" />`;
+
+        // --- Lógica de Tema ---
+        const setTheme = (isDark) => {
+            const html = document.documentElement;
+            const toggleColorClass = 'text-yellow-300'; 
+
+            if (isDark) {
+                html.classList.add('dark');
+                document.body.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+                themeIconEl.innerHTML = sunPath; 
+                themeToggleEl.classList.add(toggleColorClass);
+            } else {
+                html.classList.remove('dark');
+                document.body.classList.remove('dark');
+                localStorage.setItem('theme', 'light');
+                themeIconEl.innerHTML = moonPath; 
+                themeToggleEl.classList.remove(toggleColorClass);
+            }
+            
+            if (overtimeChart) {
+                renderChart(); 
+            }
+        };
+
+        const toggleTheme = () => {
+            const isDark = document.documentElement.classList.contains('dark');
+            setTheme(!isDark);
+        };
+        
+        if (themeToggleEl) {
+            themeToggleEl.addEventListener('click', toggleTheme);
+        }
+
+
+        // --- Funções de Ajuda ---
+
+        const formatNumberPt = (num) => {
+            return new Intl.NumberFormat('pt-PT', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(num);
+        }
+
+        const formatIntegerPt = (num) => {
+            return new Intl.NumberFormat('pt-PT', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(Math.round(num));
+        }
+        
+        const formatCurrencyPtDecimal = (num) => {
+             return new Intl.NumberFormat('pt-PT', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(num).trim(); 
+        }
+
+        /**
+         * Retorna a taxa horária para um dado ano.
+         * @param {number} year 
+         * @returns {number} Taxa horária.
+         */
+        const getCurrentRate = (year) => {
+            // Tenta obter a taxa do mapa anual, senão usa o fallback
+            return annualRates[year] || DEFAULT_RATE; 
+        }
+
+        // --- Funções de Gestão de Dados (localStorage) ---
+        
+        const loadAppConfig = () => {
+            const storedData = localStorage.getItem(APP_CONFIG_KEY);
+            return storedData ? JSON.parse(storedData) : {};
+        }
+
+        const saveAppConfig = (config) => {
+            localStorage.setItem(APP_CONFIG_KEY, JSON.stringify(config));
+        }
+
+        const loadAllEntries = () => {
+            const storedData = localStorage.getItem(OVERTIME_ENTRIES_KEY);
+            return storedData ? JSON.parse(storedData) : {};
+        };
+        
+        const saveAllEntries = (data) => {
+            localStorage.setItem(OVERTIME_ENTRIES_KEY, JSON.stringify(data));
+        };
+        
+        const getMonthId = (date) => {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            return `${year}-${month}`;
+        };
+        
+        const loadRateAndData = () => {
+            const currentYear = currentDate.getFullYear();
+            
+            // 1. Carregar Configurações (incluindo taxas)
+            const config = loadAppConfig();
+            annualRates = config.rates || {};
+            
+            // 2. Carregar Entradas
+            allAccumulatedEntries = loadAllEntries();
+            
+            const currentMonthId = getMonthId(currentDate);
+            const monthData = allAccumulatedEntries[currentMonthId];
+            monthlyEntries = monthData ? (monthData.entries || {}) : {};
+            
+            // Carregar receita opcional para o mês atual
+            monthlyOptionalRevenue = monthData ? (monthData.optionalRevenue || 0) : 0;
+            
+            updateDashboard();
+            renderCalendar();
+            renderOptionalRevenueControls(); 
+            
+            // Apenas atualiza a mensagem de última atualização (remove a taxa)
+            statusMessageEl.textContent = `Última atualização: ${new Date().toLocaleTimeString('pt-PT')}`;
+        };
+
+        // --- Lógica do Modal de Configurações ---
+
+        const openRateModal = () => {
+            const currentYear = currentDate.getFullYear();
+            modalYearEl.textContent = currentYear;
+            const currentRate = getCurrentRate(currentYear);
+            annualRateInputEl.value = currentRate.toFixed(2);
+            rateModalEl.classList.remove('hidden');
+        };
+
+        const closeRateModal = () => {
+            rateModalEl.classList.add('hidden');
+        };
+
+        const saveAnnualRate = () => {
+            const currentYear = currentDate.getFullYear();
+            let newRate = parseFloat(annualRateInputEl.value.replace(',', '.')) || 0;
+            
+            if (newRate < 0) { newRate = 0; }
+            
+            // 1. Atualizar o mapa de taxas
+            annualRates[currentYear] = newRate;
+
+            // 2. Persistir as configurações
+            const config = loadAppConfig();
+            config.rates = annualRates;
+            saveAppConfig(config);
+
+            // 3. Atualizar toda a UI (para recalcular valores com a nova taxa)
+            loadRateAndData(); 
+
+            // 4. Fechar
+            closeRateModal();
+        };
+
+        // Event Listeners do Modal
+        settingsButtonEl.addEventListener('click', openRateModal);
+        closeModalBtn.addEventListener('click', closeRateModal);
+        saveRateBtn.addEventListener('click', saveAnnualRate);
+        
+        rateModalEl.addEventListener('click', (e) => {
+            if (e.target.id === 'rate-modal') {
+                closeRateModal();
+            }
+        });
+
+        // --- Lógica de Receita Opcional ---
+
+        /**
+         * Adiciona ou remove um valor da receita opcional do mês atual.
+         * @param {number} amount O valor a ser adicionado ou removido.
+         * @param {number} sign 1 para adicionar (+), -1 para subtrair (-).
+         */
+        const addOptionalRevenue = (amount, sign) => {
+            // Adiciona ou subtrai o valor do total opcional do mês atual
+            monthlyOptionalRevenue += amount * sign;
+
+            // Garante que o valor não é negativo
+            if (monthlyOptionalRevenue < 0) {
+                monthlyOptionalRevenue = 0;
+            }
+            
+            const currentMonthId = getMonthId(currentDate);
+            
+            // 1. Atualizar o acumulado total com o novo valor opcional
+            allAccumulatedEntries[currentMonthId] = { 
+                ...(allAccumulatedEntries[currentMonthId] || {entries: {}, year: currentDate.getFullYear(), month: currentDate.getMonth() + 1}),
+                optionalRevenue: monthlyOptionalRevenue
+            };
+            
+            // 2. Persistir e atualizar a UI
+            saveAllEntries(allAccumulatedEntries); 
+            updateDashboard(); // Atualiza dashboard e acumulados
+            renderOptionalRevenueControls(); // Atualiza o display opcional
+        };
+
+        const renderOptionalRevenueControls = () => {
+            // Atualiza o valor exibido
+            monthlyOptionalValueEl.textContent = formatCurrencyPtDecimal(monthlyOptionalRevenue);
+
+            // Cria os botões apenas se ainda não existirem
+            if (optionalRevenueButtonsEl.innerHTML === '' || optionalRevenueButtonsEl.children.length === 0) { 
+                optionalRevenueButtonsEl.innerHTML = ''; // Limpar antes de criar (para garantir)
+                
+                ADD_ON_AMOUNTS.forEach(amount => {
+                    
+                    // Botão de ADIÇÃO (+)
+                    const addButton = document.createElement('button');
+                    addButton.textContent = `+ ${formatIntegerPt(amount)} €`;
+                    addButton.className = 'optional-btn px-3 py-1 text-sm font-bold rounded-full transition-all ' + 
+                                          'bg-green-500 hover:bg-green-600 text-white shadow-md';
+                    addButton.addEventListener('click', () => addOptionalRevenue(amount, 1)); // Passar 1 para adicionar
+                    optionalRevenueButtonsEl.appendChild(addButton);
+
+                    // Botão de SUBTRAÇÃO (-)
+                    const subtractButton = document.createElement('button');
+                    subtractButton.textContent = `- ${formatIntegerPt(amount)} €`;
+                    subtractButton.className = 'optional-btn px-3 py-1 text-sm font-bold rounded-full transition-all ' + 
+                                               'bg-red-500 hover:bg-red-600 text-white shadow-md mr-4'; // Adiciona margin à direita para agrupar por valor
+                    subtractButton.addEventListener('click', () => addOptionalRevenue(amount, -1)); // Passar -1 para subtrair
+                    optionalRevenueButtonsEl.appendChild(subtractButton);
+                });
+            }
+        };
+
+
+        // --- Funções de Gráfico e Dashboard ---
+
+        const prepareChartData = () => {
+            const chartData = [];
+            const selectedYear = currentDate.getFullYear(); 
+            
+            for (const monthYearId in allAccumulatedEntries) {
+                const year = parseInt(monthYearId.substring(0, 4));
+                if (year !== selectedYear) {
+                    continue; 
+                }
+
+                const monthData = allAccumulatedEntries[monthYearId] || {};
+                const totalHours = Object.values(monthData.entries || {}).reduce((sum, hours) => sum + hours, 0);
+                
+                // MUDANÇA: Incluir meses com receita opcional mesmo sem horas extra
+                if (totalHours > 0 || (monthData.optionalRevenue || 0) > 0) { 
+                    const rate = getCurrentRate(year); 
+                    const overtimeRevenue = totalHours * rate; 
+                    const optionalRevenue = monthData.optionalRevenue || 0;
+                    
+                    const totalRevenue = overtimeRevenue + optionalRevenue; // SOMA
+                    
+                    chartData.push({
+                        date: monthYearId,
+                        hours: totalHours,
+                        revenue: totalRevenue
+                    });
+                }
+            }
+
+            chartData.sort((a, b) => a.date.localeCompare(b.date));
+
+            const labels = chartData.map(item => `${item.date}-01`);
+            const hoursData = chartData.map(item => parseFloat(item.hours));
+            const revenueData = chartData.map(item => parseFloat(item.revenue));
+            
+            return { labels, hoursData, revenueData };
+        };
+
+        const renderChart = () => {
+            const { labels, hoursData, revenueData } = prepareChartData();
+            
+            const isDark = document.documentElement.classList.contains('dark');
+            const chartTextColor = isDark ? '#f8f8f2' : '#333';
+            const gridColor = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)'; 
+            const tooltipBgColor = isDark ? 'rgba(51, 65, 85, 0.95)' : 'rgba(255, 255, 255, 0.9)';
+            const tooltipTextColor = isDark ? '#f8f8f2' : '#000';
+            
+            const softRed = '#f87171'; 
+
+            if (labels.length === 0) {
+                if (overtimeChart) {
+                    overtimeChart.destroy(); 
+                    overtimeChart = null;
+                }
+                chartCanvas.style.display = 'none';
+                chartEmptyMessageEl.style.display = 'flex';
+                return;
+            }
+            
+            chartCanvas.style.display = 'block';
+            chartEmptyMessageEl.style.display = 'none';
+            
+            const maxHours = Math.max(...hoursData) || 10;
+            const maxRevenue = Math.max(...revenueData) || 100;
+            
+            let revenueGradient = null;
+            if (chartCanvas) {
+                const ctx = chartCanvas.getContext('2d');
+                revenueGradient = ctx.createLinearGradient(0, 0, 0, 400); 
+                revenueGradient.addColorStop(0, chartColors.revenue + 'FF'); 
+                revenueGradient.addColorStop(0.5, chartColors.revenue + '99'); 
+                revenueGradient.addColorStop(1, chartColors.revenue + '00'); 
+            }
+
+            const newDatasets = [
+                {
+                    label: 'Horas Trabalhadas (h)',
+                    data: hoursData,
+                    yAxisID: 'yHours', 
+                    type: 'bar', 
+                    borderColor: chartColors.hours,
+                    backgroundColor: chartColors.hours, 
+                    barThickness: 'flex', 
+                    maxBarThickness: 30, 
+                    borderRadius: 6, 
+                    datalabels: { display: false }
+                },
+                {
+                    label: 'Receita Total (€)',
+                    data: revenueData,
+                    yAxisID: 'yRevenue', 
+                    type: 'line', 
+                    borderColor: chartColors.revenue,
+                    backgroundColor: revenueGradient, 
+                    borderWidth: 3, 
+                    pointStyle: 'circle', 
+                    fill: 'origin', 
+                    tension: 0.4, 
+                    pointRadius: 6, 
+                    pointHoverRadius: 8, 
+                    pointBackgroundColor: chartColors.revenue,
+                    pointBorderColor: isDark ? '#334155' : '#fff', 
+                    pointBorderWidth: 2,
+                    datalabels: { 
+                        align: 'end',
+                        anchor: 'end',
+                        color: chartTextColor, // Corrigido para a cor do tema
+                        formatter: (value) => formatCurrencyPtDecimal(value),
+                        font: { weight: 'bold', size: 11 }, 
+                        offset: 10, 
+                        textShadowBlur: 4, 
+                        textShadowColor: 'rgba(0,0,0,0.5)'
+                    }
+                }
+            ];
+
+            const newOptions = {
+                 responsive: true,
+                 maintainAspectRatio: false,
+                 interaction: { mode: 'index', intersect: false },
+                 animation: { duration: 1000, easing: 'easeInOutQuart' },
+                 scales: {
+                     x: {
+                         type: 'time',
+                         time: {
+                             unit: 'month',
+                             tooltipFormat: 'MMM yyyy',
+                             displayFormats: { month: 'MMM yyyy' }
+                         },
+                         title: { display: false },
+                         grid: { display: false },
+                         ticks: {
+                             color: chartTextColor, 
+                             autoSkip: true,
+                             maxRotation: 0,
+                             callback: function(value) {
+                                 const date = new Date(value);
+                                 return date.toLocaleDateString('pt-PT', { month: 'short', year: '2-digit' }); 
+                             }
+                         }
+                     },
+                     yHours: {
+                         type: 'linear',
+                         display: true,
+                         position: 'left',
+                         suggestedMax: maxHours * 1.2, 
+                         title: { display: false },
+                         ticks: {
+                             color: chartTextColor, 
+                             callback: (value) => formatIntegerPt(value),
+                             padding: 10
+                         },
+                         grid: {
+                             borderDash: [5, 5], 
+                             color: gridColor, 
+                             drawBorder: false, 
+                         }
+                     },
+                     yRevenue: {
+                         type: 'linear',
+                         display: true,
+                         position: 'right',
+                         suggestedMax: maxRevenue * 1.2, 
+                         title: { display: false },
+                         grid: { drawOnChartArea: false },
+                         ticks: {
+                             color: chartColors.revenue, 
+                             callback: (value) => formatCurrencyPtDecimal(value) + ' €',
+                             padding: 10
+                         }
+                         
+                     }
+                 },
+                 plugins: {
+                     legend: { display: false },
+                     tooltip: {
+                         mode: 'index',
+                         intersect: false,
+                         titleColor: tooltipTextColor, 
+                         backgroundColor: tooltipBgColor, 
+                         bodyColor: tooltipTextColor,
+                         padding: 12,
+                         caretSize: 8,
+                         cornerRadius: 8,
+                         callbacks: {
+                             label: function(context) {
+                                 let label = context.dataset.label || '';
+                                 if (label) { label += ': '; }
+                                 if (context.parsed.y !== null) {
+                                     const isRevenue = context.dataset.yAxisID === 'yRevenue';
+                                     if (isRevenue) {
+                                         label += formatCurrencyPtDecimal(context.parsed.y) + ' €';
+                                     } else {
+                                         label += formatNumberPt(context.parsed.y) + ' h'; 
+                                     }
+                                 }
+                                 return label;
+                             }
+                         }
+                     },
+                     datalabels: {
+                         display: (context) => context.dataset.yAxisID === 'yRevenue' && context.dataset.data[context.dataIndex] > 0,
+                     }
+                 }
+            };
+
+
+            if (overtimeChart) {
+                overtimeChart.data.labels = labels;
+                overtimeChart.data.datasets = newDatasets; 
+                overtimeChart.options = newOptions;
+                overtimeChart.update();
+            } else {
+                overtimeChart = new Chart(chartCanvas, {
+                    type: 'bar', 
+                    data: { labels: labels, datasets: newDatasets },
+                    options: newOptions
+                });
+            }
+        };
+
+        const updateDashboard = () => {
+            const currentYear = currentDate.getFullYear();
+            const currentMonthId = getMonthId(currentDate);
+
+            // 1. Obter a taxa do ano atual
+            const rateForCurrentYear = getCurrentRate(currentYear); 
+            
+            const monthlyHours = Object.values(monthlyEntries).reduce((sum, hours) => sum + hours, 0);
+            
+            // 2. Calcular Receita Mensal: Horas * Taxa + Opcional
+            const monthlyOvertimeValue = monthlyHours * rateForCurrentYear; 
+            const monthlyTotalValue = monthlyOvertimeValue + monthlyOptionalRevenue; 
+
+            // 3. Atualizar a entrada do mês atual no acumulado total
+            allAccumulatedEntries[currentMonthId] = { 
+                entries: monthlyEntries,
+                optionalRevenue: monthlyOptionalRevenue, 
+                year: currentYear,
+                month: currentDate.getMonth() + 1
+            };
+
+            let accumulatedHours = 0;
+            let accumulatedValue = 0;
+            const currentYearStr = currentYear.toString();
+
+            // 4. Calcular acumulados ANUAIS
+            for (const monthId in allAccumulatedEntries) {
+                // Filtra apenas para o ano selecionado
+                if (monthId.startsWith(currentYearStr)) { 
+                    const monthData = allAccumulatedEntries[monthId] || {}; // Usa um objeto vazio como fallback
+                    const hoursInMonth = Object.values(monthData.entries || {}).reduce((sum, hours) => sum + hours, 0);
+                    
+                    accumulatedHours += hoursInMonth;
+                    
+                    // IMPORTANTE: Usar a taxa do ano (year) que está a ser iterado
+                    const yearOfEntry = parseInt(monthId.substring(0, 4));
+                    const rateForEntry = getCurrentRate(yearOfEntry);
+                    
+                    // Incluir receita opcional na acumulação anual
+                    const optionalRevenueForMonth = monthData.optionalRevenue || 0; 
+                    accumulatedValue += (hoursInMonth * rateForEntry) + optionalRevenueForMonth;
+                }
+            }
+            
+            // 5. Atualizar UI
+            monthlyHoursEl.textContent = formatNumberPt(monthlyHours);
+            monthlyValueEl.textContent = formatCurrencyPtDecimal(monthlyTotalValue);
+            accumulatedHoursEl.textContent = formatNumberPt(accumulatedHours);
+            accumulatedValueEl.textContent = formatCurrencyPtDecimal(accumulatedValue);
+            
+            // 6. Persistir e renderizar
+            saveAllEntries(allAccumulatedEntries); 
+            renderChart();
+        };
+        
+        const saveOvertime = (dateKey, hours) => {
+            const [year, month, day] = dateKey.split('-');
+            const monthId = getMonthId(currentDate);
+            
+            const dayKey = day.startsWith('0') ? day.substring(1) : day; 
+
+            // 1. Atualizar a entrada do mês atual
+            monthlyEntries = { ...monthlyEntries, [dayKey]: hours };
+            
+            // 2. Atualizar o acumulado total
+            allAccumulatedEntries[monthId] = { 
+                ...(allAccumulatedEntries[monthId] || {entries: {}, year: parseInt(year), month: parseInt(month)}),
+                entries: monthlyEntries,
+            };
+            
+            // 3. Persistir e atualizar a UI
+            updateDashboard();
+            renderCalendar(); 
+        };
+
+        // --- Funções de Calendário ---
+
+        const setupYearSelector = () => {
+            const currentYear = currentDate.getFullYear();
+            const startYear = 2015; 
+            const endYear = 2040;   
+
+            yearSelectorEl.innerHTML = ''; 
+
+            for (let y = startYear; y <= endYear; y++) {
+                const option = document.createElement('option');
+                option.value = y;
+                option.textContent = y;
+                yearSelectorEl.appendChild(option);
+            }
+            
+            yearSelectorEl.value = currentYear;
+
+            yearSelectorEl.addEventListener('change', (e) => {
+                const newYear = parseInt(e.target.value);
+                currentDate.setFullYear(newYear);
+                loadRateAndData(); 
+            });
+        };
+
+        const createEmptyCell = () => {
+            const cell = document.createElement('div');
+            cell.className = 'p-2 rounded-lg bg-transparent'; 
+            calendarGridEl.appendChild(cell);
+        }
+
+        const renderCalendar = () => {
+            calendarGridEl.innerHTML = '';
+            
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth(); 
+            
+            currentMonthEl.textContent = currentDate.toLocaleDateString('pt-PT', { month: 'long', year: 'numeric' }); 
+            yearSelectorEl.value = year; 
+
+            const firstDayOfMonth = new Date(year, month, 1);
+            let startDay = firstDayOfMonth.getDay(); 
+            startDay = startDay === 0 ? 6 : startDay - 1; 
+
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            for (let i = 0; i < startDay; i++) {
+                createEmptyCell(); 
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dayDate = new Date(year, month, day);
+                createDayCell(dayDate, true); 
+            }
+        };
+        
+        const createDayCell = (date, isCurrentMonth) => {
+            const day = date.getDate();
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            
+            const dayKey = String(day); 
+            const dateKey = `${year}-${month}-${String(day).padStart(2, '0')}`;
+            
+            const hours = parseFloat(monthlyEntries[dayKey]) || 0; 
+            const isToday = date.toDateString() === new Date().toDateString() && isCurrentMonth;
+            
+            const cellClasses = `calendar-day p-2 rounded-lg text-center shadow-md hover:shadow-lg`;
+            const dayNumberClasses = `text-xl font-bold ${isToday ? 'text-orange-500 dark:text-orange-400' : 'text-gray-800 dark:text-gray-100'} mb-1`;
+
+            const cell = document.createElement('div');
+            cell.className = cellClasses;
+            cell.dataset.date = dateKey;
+            cell.dataset.currentMonth = isCurrentMonth;
+
+            const dayNumber = document.createElement('div');
+            dayNumber.className = dayNumberClasses;
+            dayNumber.textContent = day;
+            cell.appendChild(dayNumber);
+
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.step = '0.5'; 
+            input.min = '0';
+            input.max = '10'; // Máximo de 10 horas por dia
+            input.className = `hours-input rounded-md focus:ring-blue-500 focus:border-blue-500 ${isToday ? 'today-input' : ''}`;
+            input.placeholder = '0,00'; 
+            
+            input.value = hours > 0 ? hours.toFixed(2) : ''; 
+            input.disabled = !isCurrentMonth;
+            
+            input.addEventListener('change', (e) => {
+                let rawValue = e.target.value.replace(',', '.'); 
+                let val = parseFloat(rawValue);
+
+                const MIN_STEP = 0.5;
+                const MAX_HOURS = 10; 
+
+                if (isNaN(val) || val < 0) { 
+                    val = 0; 
+                } else {
+                    if (val > MAX_HOURS) {
+                        val = MAX_HOURS;
+                    }
+                    // Arredondar para o múltiplo de 0.5
+                    val = Math.round(val / MIN_STEP) * MIN_STEP;
+                }
+                
+                e.target.value = val > 0 ? val.toFixed(2) : ''; 
+                saveOvertime(dateKey, val);
+            });
+
+            cell.appendChild(input); 
+            calendarGridEl.appendChild(cell);
+        };
+        
+        document.getElementById('prev-month').addEventListener('click', () => {
+            currentDate.setMonth(currentDate.getMonth() - 1);
+            loadRateAndData();
+        });
+
+        document.getElementById('next-month').addEventListener('click', () => {
+            currentDate.setMonth(currentDate.getMonth() + 1);
+            loadRateAndData();
+        });
+
+        
+        // --- Função de Inicialização ---
+        
+        const initializeApp = () => {
+            loadRateAndData(); 
+            setupYearSelector(); 
+            renderCalendar(); 
+            renderOptionalRevenueControls(); 
+        };
+        
+        window.onload = function() {
+            const storedTheme = localStorage.getItem('theme');
+            const initialThemeIsDark = storedTheme !== 'light'; 
+            setTheme(initialThemeIsDark); 
+            
+            initializeApp();
+        };
+
+    </script>
+</body>
+</html>
